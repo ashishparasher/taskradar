@@ -1,0 +1,149 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [postgis]
+}
+
+model User {
+  id                String    @id @default(uuid())
+  phone             String    @unique
+  name              String?
+  reputationScore   Float     @default(0)
+  badges            String[]
+  interests         String[]
+  emergencyContacts Json?
+  languagePref      String    @default("en")
+  dpdpConsent       Boolean   @default(false)
+  
+  // Monetization fields
+  subscriptionTier  SubscriptionTier @default(FREE)
+  subscriptionEnds  DateTime?
+  bumpCredits       Int              @default(0)
+  freeLeadsUsed     Int              @default(0)
+  lastLeadReset     DateTime         @default(now())
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  pins              Pin[]
+  ratingsGiven      Rating[]  @relation("RatingsGiven")
+  ratingsReceived   Rating[]  @relation("RatingsReceived")
+  dealsAsBuyer      Deal[]    @relation("DealsAsBuyer")
+  dealsAsSeller     Deal[]    @relation("DealsAsSeller")
+  payments          Payment[]
+}
+
+enum SubscriptionTier {
+  FREE
+  TOOL_OWNER
+  CONTRACTOR_HUB
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  razorpayId    String        @unique
+  amount        Float
+  currency      String        @default("INR")
+  status        PaymentStatus @default(PENDING)
+  type          PaymentType
+  createdAt     DateTime      @default(now())
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum PaymentType {
+  BUMP_UP
+  SUBSCRIPTION_TOOL
+  SUBSCRIPTION_CONTRACTOR
+}
+
+model Pin {
+  id          String                    @id @default(uuid())
+  type        PinType
+  category    String
+  isB2B       Boolean                   @default(false)
+  location    Unsupported("geography(Point, 4326)")
+  radiusKm    Float                     @default(1)
+  priceRange  String?
+  description String?
+  status      PinStatus                 @default(ACTIVE)
+  expiresAt   DateTime
+  userId      String
+  user        User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+  deals       Deal[]
+
+  @@index([location], name: "location_idx", type: Gist)
+}
+
+enum PinType {
+  NEED
+  HAVE
+}
+
+enum PinStatus {
+  ACTIVE
+  EXPIRED
+  CLOSED
+}
+
+model Deal {
+  id        String     @id @default(uuid())
+  pinId     String
+  pin       Pin        @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  buyerId   String
+  buyer     User       @relation("DealsAsBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId  String
+  seller    User       @relation("DealsAsSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  status    DealStatus @default(PENDING)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  messages  Message[]
+  ratings   Rating[]
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  dealId    String
+  deal      Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  senderId  String
+  content   String?
+  imageUrl  String?
+  lat       Float?
+  lng       Float?
+  isOffer   Boolean  @default(false)
+  offerAmt  Float?
+  createdAt DateTime @default(now())
+}
+
+enum DealStatus {
+  PENDING
+  ACCEPTED
+  COMPLETED
+  CANCELLED
+}
+
+model Rating {
+  id          String   @id @default(uuid())
+  fromId      String
+  from        User     @relation("RatingsGiven", fields: [fromId], references: [id], onDelete: Cascade)
+  toId        String
+  to          User     @relation("RatingsReceived", fields: [toId], references: [id], onDelete: Cascade)
+  dealId      String
+  deal        Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  score       Int
+  comment     String?
+  createdAt   DateTime @default(now())
+
+  @@unique([fromId, dealId])
+}
