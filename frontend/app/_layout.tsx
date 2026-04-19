@@ -1,21 +1,42 @@
-import React from 'react';
 import { Stack } from 'expo-router';
-import { useColorScheme } from 'react-native';
-import { ThemeProvider, DarkTheme, DefaultTheme } from '@react-navigation/native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import '../src/global.css';
+import { useEffect } from 'react';
+import { useAuthStore } from '../src/store/authStore';
+import * as SplashScreen from 'expo-splash-screen';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ThemeProvider, DarkTheme } from '@react-navigation/native';
+import { useLocation } from '../src/hooks/useLocation';
+
+SplashScreen.preventAutoHideAsync();
+
+const queryClient = new QueryClient();
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const { loadUser, isLoading } = useAuthStore();
+  useLocation(); // Keep location updated globally
+
+  useEffect(() => {
+    loadUser().finally(() => {
+      SplashScreen.hideAsync();
+    });
+  }, []);
 
   return (
-    <SafeAreaProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider value={DarkTheme}>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: '#1a1a2e' },
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontWeight: 'bold' },
+          }}
+        >
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="login" options={{ title: 'Login', presentation: 'modal' }} />
+          <Stack.Screen name="chat/[chatId]" options={{ title: 'Chat' }} />
+          <Stack.Screen name="pin/[id]" options={{ title: 'Details' }} />
+          <Stack.Screen name="pin/create" options={{ title: 'Post Pin', presentation: 'modal' }} />
         </Stack>
       </ThemeProvider>
-    </SafeAreaProvider>
+    </QueryClientProvider>
   );
 }

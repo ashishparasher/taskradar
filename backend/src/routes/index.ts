@@ -1,41 +1,51 @@
 import { Router } from 'express';
-import * as authController from '../controllers/authController';
-import * as pinController from '../controllers/pinController';
-import * as userController from '../controllers/userController';
-import { verifyToken } from '../middleware/auth';
-import rateLimit from 'express-rate-limit';
+import * as auth from '../controllers/auth.controller';
+import * as users from '../controllers/users.controller';
+import * as pins from '../controllers/pins.controller';
+import * as chat from '../controllers/chat.controller';
+import * as ratings from '../controllers/ratings.controller';
+import * as payments from '../controllers/payments.controller';
+import { authenticate, requireB2B } from '../middleware/auth';
 
 const router = Router();
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // Limit each IP to 10 OTP requests per window
-});
+// Health
+router.get('/health', (req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
 
-router.post('/auth/otp', authLimiter, authController.requestOtp);
-router.post('/auth/verify', authController.verifyOtpAndRegister);
+// Auth
+router.post('/auth/send-otp', auth.sendOtp);
+router.post('/auth/verify-otp', auth.verifyOtp);
+router.post('/auth/refresh', auth.refresh);
+router.post('/auth/logout', auth.logout);
 
-router.post('/pins/create', verifyToken, pinController.createPin);
-router.get('/pins/nearby', pinController.getNearbyPins);
+// Users (Protected)
+router.get('/users/:id', authenticate, users.getProfile);
+router.put('/users/me', authenticate, users.updateProfile);
+router.get('/users/me/safety-contacts', authenticate, users.getSafetyContacts);
+router.post('/users/me/safety-contacts', authenticate, users.addSafetyContact);
+router.get('/users/me/roster', authenticate, requireB2B, users.getLaborRoster);
+router.post('/users/me/roster', authenticate, requireB2B, users.createLaborRoster);
 
-router.get('/user/profile', verifyToken, userController.getProfile);
-router.delete('/user/delete', verifyToken, userController.deleteAccount);
+// Pins
+router.post('/pins', authenticate, pins.createPin);
+router.get('/pins/nearby', pins.getNearbyPins);
+router.get('/pins/mine', authenticate, pins.getMyPins);
+router.get('/pins/:id', pins.getPinById);
+router.patch('/pins/:id/close', authenticate, pins.closePin);
 
-import * as dealsController from '../controllers/dealsController';
+// Chats (Protected)
+router.post('/chats', authenticate, chat.initiateChat);
+router.get('/chats', authenticate, chat.getMyChats);
+router.get('/chats/:chatId/messages', authenticate, chat.getChatMessages);
 
-router.post('/deals/create', verifyToken, dealsController.createDeal);
-router.post('/deals/:dealId/handshake', verifyToken, dealsController.handshakeDeal);
-router.get('/deals/:dealId/messages', verifyToken, dealsController.getDealMessages);
+// Ratings (Protected)
+router.post('/ratings', authenticate, ratings.createRating);
+router.get('/ratings/user/:userId', ratings.getUserRatings);
 
-import * as ratingsController from '../controllers/ratingsController';
-
-router.post('/ratings/create', verifyToken, ratingsController.createRating);
-router.get('/ratings/user/:userId', verifyToken, ratingsController.getRatingsForUser);
-router.post('/user/verify', verifyToken, ratingsController.verifyIdentityStub);
-
-import * as paymentController from '../controllers/paymentController';
-
-router.post('/payments/create-order', verifyToken, paymentController.createOrder);
-router.post('/payments/webhook', paymentController.verifyWebhook);
+// Payments (Protected)
+router.post('/payments/bump', authenticate, payments.createBumpOrder);
+router.post('/payments/bump/verify', authenticate, payments.verifyBumpPayment);
+router.post('/payments/subscription', authenticate, payments.createSubscription);
+router.get('/payments/subscription/status', authenticate, payments.getSubscriptionStatus);
 
 export default router;

@@ -15,54 +15,53 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
+var __importStar = (this && this.__importStar) || function (mod) {
+    if (mod && mod.__esModule) return mod;
+    var result = {};
+    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
+    __setModuleDefault(result, mod);
+    return result;
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
-const authController = __importStar(require("../controllers/authController"));
-const pinController = __importStar(require("../controllers/pinController"));
-const userController = __importStar(require("../controllers/userController"));
+const auth = __importStar(require("../controllers/auth.controller"));
+const users = __importStar(require("../controllers/users.controller"));
+const pins = __importStar(require("../controllers/pins.controller"));
+const chat = __importStar(require("../controllers/chat.controller"));
+const ratings = __importStar(require("../controllers/ratings.controller"));
+const payments = __importStar(require("../controllers/payments.controller"));
 const auth_1 = require("../middleware/auth");
-const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const router = (0, express_1.Router)();
-const authLimiter = (0, express_rate_limit_1.default)({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 10, // Limit each IP to 10 OTP requests per window
-});
-router.post('/auth/otp', authLimiter, authController.requestOtp);
-router.post('/auth/verify', authController.verifyOtpAndRegister);
-router.post('/pins/create', auth_1.verifyToken, pinController.createPin);
-router.get('/pins/nearby', pinController.getNearbyPins);
-router.get('/user/profile', auth_1.verifyToken, userController.getProfile);
-router.delete('/user/delete', auth_1.verifyToken, userController.deleteAccount);
-const dealsController = __importStar(require("../controllers/dealsController"));
-router.post('/deals/create', auth_1.verifyToken, dealsController.createDeal);
-router.post('/deals/:dealId/handshake', auth_1.verifyToken, dealsController.handshakeDeal);
-router.get('/deals/:dealId/messages', auth_1.verifyToken, dealsController.getDealMessages);
-const ratingsController = __importStar(require("../controllers/ratingsController"));
-router.post('/ratings/create', auth_1.verifyToken, ratingsController.createRating);
-router.get('/ratings/user/:userId', auth_1.verifyToken, ratingsController.getRatingsForUser);
-router.post('/user/verify', auth_1.verifyToken, ratingsController.verifyIdentityStub);
-const paymentController = __importStar(require("../controllers/paymentController"));
-router.post('/payments/create-order', auth_1.verifyToken, paymentController.createOrder);
-router.post('/payments/webhook', paymentController.verifyWebhook);
+// Health
+router.get('/health', (req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
+// Auth
+router.post('/auth/send-otp', auth.sendOtp);
+router.post('/auth/verify-otp', auth.verifyOtp);
+router.post('/auth/refresh', auth.refresh);
+router.post('/auth/logout', auth.logout);
+// Users (Protected)
+router.get('/users/:id', auth_1.authenticate, users.getProfile);
+router.put('/users/me', auth_1.authenticate, users.updateProfile);
+router.get('/users/me/safety-contacts', auth_1.authenticate, users.getSafetyContacts);
+router.post('/users/me/safety-contacts', auth_1.authenticate, users.addSafetyContact);
+router.get('/users/me/roster', auth_1.authenticate, auth_1.requireB2B, users.getLaborRoster);
+router.post('/users/me/roster', auth_1.authenticate, auth_1.requireB2B, users.createLaborRoster);
+// Pins
+router.post('/pins', auth_1.authenticate, pins.createPin);
+router.get('/pins/nearby', pins.getNearbyPins);
+router.get('/pins/mine', auth_1.authenticate, pins.getMyPins);
+router.get('/pins/:id', pins.getPinById);
+router.patch('/pins/:id/close', auth_1.authenticate, pins.closePin);
+// Chats (Protected)
+router.post('/chats', auth_1.authenticate, chat.initiateChat);
+router.get('/chats', auth_1.authenticate, chat.getMyChats);
+router.get('/chats/:chatId/messages', auth_1.authenticate, chat.getChatMessages);
+// Ratings (Protected)
+router.post('/ratings', auth_1.authenticate, ratings.createRating);
+router.get('/ratings/user/:userId', ratings.getUserRatings);
+// Payments (Protected)
+router.post('/payments/bump', auth_1.authenticate, payments.createBumpOrder);
+router.post('/payments/bump/verify', auth_1.authenticate, payments.verifyBumpPayment);
+router.post('/payments/subscription', auth_1.authenticate, payments.createSubscription);
+router.get('/payments/subscription/status', auth_1.authenticate, payments.getSubscriptionStatus);
 exports.default = router;
-//# sourceMappingURL=index.js.map

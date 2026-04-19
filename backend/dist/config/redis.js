@@ -1,16 +1,15 @@
 "use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.connectRedis = void 0;
-const redis_1 = require("redis");
-const redisClient = (0, redis_1.createClient)({
-    url: process.env.REDIS_URL || 'redis://localhost:6380',
-});
-redisClient.on('error', (err) => console.log('Redis Client Error', err));
-const connectRedis = async () => {
-    if (!redisClient.isOpen) {
-        await redisClient.connect();
-    }
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
 };
-exports.connectRedis = connectRedis;
-exports.default = redisClient;
-//# sourceMappingURL=redis.js.map
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.redis = void 0;
+const ioredis_1 = __importDefault(require("ioredis"));
+const env_1 = require("./env");
+exports.redis = new ioredis_1.default(env_1.env.REDIS_URL);
+exports.redis.on('connect', () => {
+    console.log('Connected to Redis');
+});
+exports.redis.on('error', (err) => {
+    console.error('Redis error:', err);
+});

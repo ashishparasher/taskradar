@@ -1,149 +1,238 @@
 generator client {
-  provider        = "prisma-client-js"
+  provider = "prisma-client-js"
   previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
   provider   = "postgresql"
+  url        = env("DATABASE_URL")
   extensions = [postgis]
 }
 
-model User {
-  id                String    @id @default(uuid())
-  phone             String    @unique
-  name              String?
-  reputationScore   Float     @default(0)
-  badges            String[]
-  interests         String[]
-  emergencyContacts Json?
-  languagePref      String    @default("en")
-  dpdpConsent       Boolean   @default(false)
-  
-  // Monetization fields
-  subscriptionTier  SubscriptionTier @default(FREE)
-  subscriptionEnds  DateTime?
-  bumpCredits       Int              @default(0)
-  freeLeadsUsed     Int              @default(0)
-  lastLeadReset     DateTime         @default(now())
-
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  pins              Pin[]
-  ratingsGiven      Rating[]  @relation("RatingsGiven")
-  ratingsReceived   Rating[]  @relation("RatingsReceived")
-  dealsAsBuyer      Deal[]    @relation("DealsAsBuyer")
-  dealsAsSeller     Deal[]    @relation("DealsAsSeller")
-  payments          Payment[]
-}
-
-enum SubscriptionTier {
-  FREE
-  TOOL_OWNER
-  CONTRACTOR_HUB
-}
-
-model Payment {
-  id            String        @id @default(uuid())
-  userId        String
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  razorpayId    String        @unique
-  amount        Float
-  currency      String        @default("INR")
-  status        PaymentStatus @default(PENDING)
-  type          PaymentType
-  createdAt     DateTime      @default(now())
-}
-
-enum PaymentStatus {
-  PENDING
-  SUCCESS
-  FAILED
-}
-
-enum PaymentType {
-  BUMP_UP
-  SUBSCRIPTION_TOOL
-  SUBSCRIPTION_CONTRACTOR
-}
-
-model Pin {
-  id          String                    @id @default(uuid())
-  type        PinType
-  category    String
-  isB2B       Boolean                   @default(false)
-  location    Unsupported("geography(Point, 4326)")
-  radiusKm    Float                     @default(1)
-  priceRange  String?
-  description String?
-  status      PinStatus                 @default(ACTIVE)
-  expiresAt   DateTime
-  userId      String
-  user        User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt   DateTime                  @default(now())
-  updatedAt   DateTime                  @updatedAt
-  deals       Deal[]
-
-  @@index([location], name: "location_idx", type: Gist)
+enum UserMode {
+  C2C
+  B2B
 }
 
 enum PinType {
-  NEED
-  HAVE
+  I_NEED
+  I_HAVE
+}
+
+enum PinCategory {
+  MANPOWER
+  SKILLED_LABOR
+  TOOLS
+  TRANSPORT
+  DOMESTIC
+  EVENT
+  CONSTRUCTION
+  OTHER
 }
 
 enum PinStatus {
   ACTIVE
   EXPIRED
   CLOSED
+  BUMPED
 }
 
-model Deal {
-  id        String     @id @default(uuid())
-  pinId     String
-  pin       Pin        @relation(fields: [pinId], references: [id], onDelete: Cascade)
-  buyerId   String
-  buyer     User       @relation("DealsAsBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
-  sellerId  String
-  seller    User       @relation("DealsAsSeller", fields: [sellerId], references: [id], onDelete: Cascade)
-  status    DealStatus @default(PENDING)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  messages  Message[]
-  ratings   Rating[]
+enum BumpTier {
+  STANDARD
+  URGENT
 }
 
-model Message {
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+}
+
+enum MessageType {
+  TEXT
+  PHOTO
+  LOCATION
+  QUICK_OFFER
+}
+
+model User {
+  id               String       @id @default(uuid())
+  phone            String       @unique
+  name             String?
+  avatarUrl        String?
+  bio              String?
+  isVerified       Boolean      @default(false)
+  aadhaarVerified  Boolean      @default(false)
+  reputationScore  Float        @default(0.0)
+  totalRatings     Int          @default(0)
+  preferredMode    UserMode     @default(C2C)
+  fcmToken         String?
+  isActive         Boolean      @default(true)
+  isBanned         Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  pins             Pin[]
+  refreshTokens    RefreshToken[]
+  otpSessions      OtpSession[]
+  chats            ChatParticipant[]
+  sentMessages     Message[]
+  ratingsGiven     Rating[]     @relation("Rater")
+  ratingsReceived  Rating[]     @relation("Rated")
+  subscriptions    Subscription[]
+  bumpPurchases    BumpPurchase[]
+  safetyContacts   SafetyContact[]
+  laborRosters     LaborRoster[]
+}
+
+model OtpSession {
+  id        String    @id @default(uuid())
+  phone     String
+  sid       String?
+  verified  Boolean   @default(false)
+  expiresAt DateTime
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id])
+}
+
+model RefreshToken {
   id        String   @id @default(uuid())
-  dealId    String
-  deal      Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  senderId  String
-  content   String?
-  imageUrl  String?
-  lat       Float?
-  lng       Float?
-  isOffer   Boolean  @default(false)
-  offerAmt  Float?
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
   createdAt DateTime @default(now())
 }
 
-enum DealStatus {
-  PENDING
-  ACCEPTED
-  COMPLETED
-  CANCELLED
+model Pin {
+  id               String       @id @default(uuid())
+  userId           String
+  user             User         @relation(fields: [userId], references: [id])
+  type             PinType
+  mode             UserMode
+  category         PinCategory
+  title            String
+  description      String
+  photoUrl         String?
+  latitude         Float
+  longitude        Float
+  radiusKm         Float        @default(5.0)
+  isUrgent         Boolean      @default(false)
+  status           PinStatus    @default(ACTIVE)
+  expiresAt        DateTime
+  bumpedAt         DateTime?
+  bumpTier         BumpTier?
+  isStanding       Boolean      @default(false)
+  standingSchedule Json?
+  viewCount        Int          @default(0)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  chats            Chat[]
+  bumpPurchases    BumpPurchase[]
+}
+
+model Chat {
+  id           String            @id @default(uuid())
+  pinId        String
+  pin          Pin               @relation(fields: [pinId], references: [id])
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  participants ChatParticipant[]
+  messages     Message[]
+  ratings      Rating[]
+}
+
+model ChatParticipant {
+  id         String   @id @default(uuid())
+  chatId     String
+  chat       Chat     @relation(fields: [chatId], references: [id])
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  joinedAt   DateTime @default(now())
+  lastReadAt DateTime @default(now())
+
+  @@unique([chatId, userId])
+}
+
+model Message {
+  id           String      @id @default(uuid())
+  chatId       String
+  chat         Chat        @relation(fields: [chatId], references: [id])
+  senderId     String
+  sender       User        @relation(fields: [senderId], references: [id])
+  type         MessageType @default(TEXT)
+  content      String?
+  photoUrl     String?
+  latitude     Float?
+  longitude    Float?
+  offerAmount  Float?
+  readAt       DateTime?
+  createdAt    DateTime    @default(now())
 }
 
 model Rating {
-  id          String   @id @default(uuid())
-  fromId      String
-  from        User     @relation("RatingsGiven", fields: [fromId], references: [id], onDelete: Cascade)
-  toId        String
-  to          User     @relation("RatingsReceived", fields: [toId], references: [id], onDelete: Cascade)
-  dealId      String
-  deal        Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  score       Int
-  comment     String?
-  createdAt   DateTime @default(now())
+  id        String   @id @default(uuid())
+  raterId   String
+  rater     User     @relation("Rater", fields: [raterId], references: [id])
+  ratedId   String
+  rated     User     @relation("Rated", fields: [ratedId], references: [id])
+  chatId    String
+  chat      Chat     @relation(fields: [chatId], references: [id])
+  score     Int
+  comment   String?
+  createdAt DateTime @default(now())
 
-  @@unique([fromId, dealId])
+  @@unique([raterId, ratedId, chatId])
+}
+
+model Subscription {
+  id                     String             @id @default(uuid())
+  userId                 String
+  user                   User               @relation(fields: [userId], references: [id])
+  plan                   String
+  amountPaise            Int
+  status                 SubscriptionStatus @default(ACTIVE)
+  razorpaySubscriptionId String?
+  startsAt               DateTime           @default(now())
+  expiresAt              DateTime
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+}
+
+model BumpPurchase {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  pinId            String
+  pin              Pin      @relation(fields: [pinId], references: [id])
+  tier             BumpTier
+  amountPaise      Int
+  razorpayOrderId  String
+  razorpayPaymentId String?
+  paidAt           DateTime?
+  createdAt        DateTime @default(now())
+}
+
+model SafetyContact {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  name      String
+  phone     String
+  createdAt DateTime @default(now())
+}
+
+model LaborRoster {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  title       String
+  description String?
+  slots       Json
+  weekStart   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

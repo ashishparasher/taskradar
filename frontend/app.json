@@ -1,43 +1,54 @@
 {
   "expo": {
-    "name": "frontend",
-    "slug": "frontend",
+    "name": "TaskRadar",
+    "slug": "taskradar",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "newArchEnabled": false,
+    "userInterfaceStyle": "dark",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#1a1a2e"
     },
+    "scheme": "taskradar",
     "ios": {
       "supportsTablet": true,
-      "config": {
-        "googleMapsApiKey": "AIzaSyDevPlaceholder_TaskRadar"
+      "bundleIdentifier": "com.taskradar.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "TaskRadar needs your location to show nearby help requests and pins.",
+        "NSCameraUsageDescription": "TaskRadar needs camera access to let you take photos of tools or work sites."
       }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#1a1a2e"
       },
-      "config": {
-        "googleMaps": {
-          "apiKey": "AIzaSyDevPlaceholder_TaskRadar"
-        }
-      },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "package": "com.taskradar.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA"
+      ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "static"
     },
     "plugins": [
       "expo-router",
-      "@react-native-google-signin/google-signin",
-      "expo-localization"
-    ]
+      [
+        "expo-location",
+        {
+          "locationAlwaysPermission": "Allow TaskRadar to use your location even in the background."
+        }
+      ],
+      "expo-notifications"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

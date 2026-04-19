@@ -1,64 +1,88 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, UserMode, PinType, PinCategory, PinStatus } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding data...');
+  console.log('🌱 Seeding database...');
 
-  // Create test users
-  const users = [
-    { phone: '+919999999901', name: 'Aarav Sharma', languagePref: 'hi', dpdpConsent: true },
-    { phone: '+919999999902', name: 'Vivaan Gupta', languagePref: 'en', dpdpConsent: true },
-    { phone: '+919999999903', name: 'Aditya Patel', languagePref: 'en', dpdpConsent: true },
-    { phone: '+919999999904', name: 'Vihaan Verma', languagePref: 'hi', dpdpConsent: true },
-    { phone: '+919999999905', name: 'Arjun Singh', languagePref: 'en', dpdpConsent: true },
-  ];
+  // Create Users
+  const ravi = await prisma.user.upsert({
+    where: { phone: '+919876543210' },
+    update: {},
+    create: {
+      phone: '+919876543210',
+      name: 'Ravi Kumar',
+      bio: 'Honest worker, available for daily wage tasks.',
+      preferredMode: UserMode.C2C,
+      reputationScore: 4.8,
+      totalRatings: 12,
+    },
+  });
 
-  for (const userData of users) {
-    await prisma.user.upsert({
-      where: { phone: userData.phone },
-      update: {},
-      create: userData,
-    });
-  }
+  const suresh = await prisma.user.upsert({
+    where: { phone: '+919876543211' },
+    update: {},
+    create: {
+      phone: '+919876543211',
+      name: 'Suresh B2B',
+      bio: 'Civil contractor specialized in masonry.',
+      preferredMode: UserMode.B2B,
+      reputationScore: 4.5,
+      totalRatings: 8,
+      aadhaarVerified: true,
+    },
+  });
 
-  // Seeding pins with direct SQL for PostGIS
-  // Sample: Near Connaught Place, Delhi (28.6328, 77.2197)
-  const locations = [
-    { type: 'NEED', category: 'cleaning', lat: 28.6328, lng: 77.2197 },
-    { type: 'HAVE', category: 'plumbing', lat: 28.6350, lng: 77.2210 },
-    { type: 'NEED', category: 'delivery', lat: 28.6310, lng: 77.2180 },
-  ];
+  // Create Pins
+  await prisma.pin.createMany({
+    data: [
+      {
+        userId: ravi.id,
+        type: PinType.I_NEED,
+        mode: UserMode.C2C,
+        category: PinCategory.MANPOWER,
+        title: 'Need help moving furniture',
+        description: 'Need 2 people to help move heavy sofa and wardrobes to 2nd floor.',
+        latitude: 12.9716,
+        longitude: 77.5946, // Bangalore Central
+        radiusKm: 2,
+        isUrgent: true,
+        status: PinStatus.ACTIVE,
+        expiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
+      },
+      {
+        userId: suresh.id,
+        type: PinType.I_HAVE,
+        mode: UserMode.B2B,
+        category: PinCategory.CONSTRUCTION,
+        title: 'Batch of 5 Masons available',
+        description:
+          'Experienced masonry team available for short-term projects in Indiranagar area.',
+        latitude: 12.9784,
+        longitude: 77.6408, // Indiranagar
+        radiusKm: 5,
+        status: PinStatus.ACTIVE,
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      },
+      {
+        userId: ravi.id,
+        type: PinType.I_HAVE,
+        mode: UserMode.C2C,
+        category: PinCategory.TOOLS,
+        title: 'Drilling machine for rent',
+        description: 'Bosch hammer drill available for rent on weekends.',
+        latitude: 12.9279,
+        longitude: 77.6271, // Koramangala
+        radiusKm: 10,
+        isStanding: true,
+        standingSchedule: JSON.stringify({ weekdays: [6, 0] }),
+        status: PinStatus.ACTIVE,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+    ],
+  });
 
-  const dbUsers = await prisma.user.findMany();
-  
-  for (let i = 0; i < locations.length; i++) {
-    const loc = locations[i];
-    const user = dbUsers[i % dbUsers.length];
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 24);
-
-    await prisma.$executeRaw`
-      INSERT INTO "Pin" ("id", "type", "category", "location", "radiusKm", "priceRange", "description", "status", "expiresAt", "userId", "updatedAt", "createdAt")
-      VALUES (
-        gen_random_uuid(), 
-        ${loc.type}::"PinType", 
-        ${loc.category}, 
-        ST_SetSRID(ST_MakePoint(${loc.lng}, ${loc.lat}), 4326)::geography, 
-        1.0, 
-        '₹500-1000', 
-        'Test pin near CP', 
-        'ACTIVE'::"PinStatus", 
-        ${expiresAt}, 
-        ${user.id}, 
-        NOW(),
-        NOW()
-      )
-      ON CONFLICT DO NOTHING;
-    `;
-  }
-
-  console.log('Seed completed.');
+  console.log('✅ Seeding complete.');
 }
 
 main()

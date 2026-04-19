@@ -1,25 +1,34 @@
 {
   "name": "taskradar",
   "version": "1.0.0",
-  "main": "index.js",
+  "private": true,
+  "workspaces": ["backend", "frontend", "admin"],
   "scripts": {
-    "test": "echo \"No tests specified yet\" && exit 0",
-    "prepare": "husky"
+    "dev": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=admin\"",
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:admin": "npm run dev --workspace=admin",
+    "dev:frontend": "npm run start --workspace=frontend",
+    "build": "npm run build --workspace=backend && npm run build --workspace=admin",
+    "db:up": "docker-compose up -d postgres redis",
+    "db:migrate": "npm run db:migrate --workspace=backend",
+    "db:seed": "npm run db:seed --workspace=backend",
+    "prepare": "husky",
+    "lint": "eslint . --ext .ts,.tsx,.js,.jsx",
+    "format": "prettier --write ."
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
-  "workspaces": [
-    "backend",
-    "frontend",
-    "admin"
-  ],
   "devDependencies": {
+    "concurrently": "^8.2.2",
+    "eslint": "^8.57.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
-    "prettier": "^3.8.3"
+    "prettier": "^3.8.3",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx}": ["eslint --fix", "prettier --write"],
+    "*.{json,md,yml,yaml}": ["prettier --write"]
   }
 }

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-var-requires */
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
 
@@ -11,8 +12,6 @@ config.resolver.extraNodeModules = {
 };
 
 // Also ensure we search the workspace root if needed (though not a monorepo yet)
-config.resolver.nodeModulesPaths = [
-  path.resolve(__dirname, 'node_modules'),
-];
+config.resolver.nodeModulesPaths = [path.resolve(__dirname, 'node_modules')];
 
 module.exports = config;
